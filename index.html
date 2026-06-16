@@ -674,9 +674,10 @@ try {
 var TEAM = [
   { id: 'javier', name: 'Admin', role: 'admin', pin: '0000', initials: 'AD' },
   { id: 'juan',   name: 'Juan',   role: 'employee', pin: '1111', initials: 'JU' },
-  { id: 'carlos', name: 'Carlos', role: 'employee', pin: '2222', initials: 'CA' },
+  { id: 'carlos', name: 'Carlos', role: 'employee', pin: '2222', initials: 'CA', inactive: true },
   { id: 'paco',   name: 'Paco',   role: 'employee', pin: '3333', initials: 'PA' },
-  { id: 'javier_emp', name: 'Javier', role: 'employee', pin: '4444', initials: 'JA' }
+  { id: 'javier_emp', name: 'Javier', role: 'employee', pin: '4444', initials: 'JA' },
+  { id: 'jonathan', name: 'Jonathan', role: 'employee', pin: '5555', initials: 'JO' }
 ];
 var VAC_TOTAL = 31; // días naturales / año
 
@@ -892,7 +893,7 @@ function showLogin(){
 
 function renderLoginGrid(){
   var grid = document.getElementById('loginGrid');
-  grid.innerHTML = TEAM.map(function(u){
+  grid.innerHTML = TEAM.filter(function(u){ return !u.inactive; }).map(function(u){
     return '<div class="login-card'+(u.role==='admin'?' admin':'')+'" onclick="selectUser(\''+u.id+'\')">'+
       '<div class="login-card-icon">'+u.initials+'</div>'+
       '<div class="login-card-name">'+u.name+'</div>'+
@@ -1599,7 +1600,7 @@ async function submitVacRequest(){
 // ── ADMIN: TEAM HOME ────────────────────────────────────────
 // ════════════════════════════════════════════════════════════
 function renderAdmHome(){
-  var employees = TEAM.filter(function(u){return u.role==='employee';});
+  var employees = TEAM.filter(function(u){return u.role==='employee' && !u.inactive;});
   document.getElementById('teamCount').textContent = employees.length+' personas';
   var jorn = loadData('jorn');
   var vac = loadData('vac');
@@ -1798,7 +1799,7 @@ async function saveAdminEditJorn(){
 function openAddJorn(){
   // Poblar selector de empleados
   var sel = document.getElementById('addJornUser');
-  var employees = TEAM.filter(function(u){return u.role==='employee';});
+  var employees = TEAM.filter(function(u){return u.role==='employee' && !u.inactive;});
   sel.innerHTML = '<option value="">— Selecciona —</option>' +
     employees.map(function(u){return '<option value="'+u.id+'">'+u.name+'</option>';}).join('');
   document.getElementById('addJornDate').value = todayStr();
@@ -2112,7 +2113,7 @@ async function saveFinde(){
 function renderAdmFindes(){
   var box = document.getElementById('admFindesList');
   var saturdays = getUpcomingWeekends(12);
-  var employees = TEAM.filter(function(u){return u.role==='employee';});
+  var employees = TEAM.filter(function(u){return u.role==='employee' && !u.inactive;});
   var findes = loadData('findes');
   var html = '<div class="card" style="background:rgba(58,106,154,0.06);box-shadow:none;border:1px solid rgba(58,106,154,0.15);">'+
     '<div style="font-size:12.5px;color:var(--ts);line-height:1.6;">'+
@@ -2216,7 +2217,7 @@ function populateInfPeriodSelect(){
 function renderAdmInformes(){
   var box = document.getElementById('admInformesList');
   if(!box) return;
-  var employees = TEAM.filter(function(u){return u.role==='employee';});
+  var employees = TEAM.filter(function(u){return u.role==='employee' && !u.inactive;});
   var jorn = loadData('jorn');
   var vac = loadData('vac');
 
