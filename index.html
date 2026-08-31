@@ -7,6 +7,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 70'><g fill='none' stroke='%231a3a2a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M 16 18 C 16 14 19 11 22 11 L 22 9 L 26 12 L 30 9 L 34 12 L 38 9 L 38 11 C 41 11 44 14 44 18 L 44 26 C 44 30 40 33 36 33 L 24 33 C 20 33 16 30 16 26 Z'/><path d='M 22 11 L 23 26 C 23 29 25 31 27 31'/><path d='M 38 11 L 37 26 C 37 29 35 31 33 31'/><path d='M 30 33 L 30 62'/><path d='M 30 42 C 24 41 18 43 14 47 C 18 49 24 49 28 46 C 29 45 30 44 30 43'/><path d='M 30 44 C 36 43 42 45 46 49 C 42 51 36 51 32 48 C 31 47 30 46 30 45'/><circle cx='20' cy='56' r='7'/></g></svg>">
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Mono:wght@400;500&family=Montserrat:wght@800;900&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 <style>
 :root{
   --v:#1a3a2a;--vm:#2d5a3d;--vc:#4a8c5c;--vs:#7ab88a;
@@ -415,7 +417,22 @@ textarea.fi{resize:vertical;min-height:60px;font-family:'Sora',sans-serif;}
       <button id="infTabYear" class="fb-btn-inf" onclick="setInfMode('year')">🗓️ Anual</button>
       <select id="infPeriodSel" style="margin-left:auto;border:1.5px solid var(--co);border-radius:14px;padding:5px 11px;font-family:Sora,sans-serif;font-size:12px;font-weight:600;background:var(--wh);outline:none;cursor:pointer;color:var(--v);"></select>
     </div>
-    <div class="scroll" id="admInformesList"></div>
+    <div class="scroll" id="admInformesList">
+      <div class="card" id="pdfReportCard" style="margin-bottom:14px;">
+        <div style="font-weight:700;color:var(--v);font-size:13px;margin-bottom:10px;">📄 Informe de jornadas en PDF</div>
+        <div id="pdfEmpChecks" style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:11px;"></div>
+        <div style="display:flex;gap:7px;margin-bottom:9px;">
+          <button id="pdfRangeMonthBtn" class="fb-btn-inf active" style="flex:1;" onclick="setPdfRangeMode('month')">Mes actual</button>
+          <button id="pdfRangeCustomBtn" class="fb-btn-inf" style="flex:1;" onclick="setPdfRangeMode('custom')">Rango de fechas</button>
+        </div>
+        <div id="pdfCustomRange" style="display:none;gap:7px;margin-bottom:11px;">
+          <input type="date" id="pdfStart" style="flex:1;min-width:0;border:1.5px solid var(--co);border-radius:10px;padding:8px 9px;font-family:Sora,sans-serif;font-size:12px;color:var(--tx);">
+          <input type="date" id="pdfEnd" style="flex:1;min-width:0;border:1.5px solid var(--co);border-radius:10px;padding:8px 9px;font-family:Sora,sans-serif;font-size:12px;color:var(--tx);">
+        </div>
+        <button class="btn btn-gold" style="width:100%;" onclick="downloadInformePDF()">⬇ Descargar PDF</button>
+      </div>
+      <div id="admInformesListInner"></div>
+    </div>
   </div>
 </main>
 
@@ -2215,8 +2232,9 @@ function populateInfPeriodSelect(){
 }
 
 function renderAdmInformes(){
-  var box = document.getElementById('admInformesList');
+  var box = document.getElementById('admInformesListInner');
   if(!box) return;
+  renderPdfReportCard();
   var employees = TEAM.filter(function(u){return u.role==='employee' && !u.inactive;});
   var jorn = loadData('jorn');
   var vac = loadData('vac');
@@ -2436,6 +2454,130 @@ function renderYearlyReport(box, employees, jorn, vac){
   });
 
   box.innerHTML = html;
+}
+
+// ════════════════════════════════════════════════════════════
+// ── PDF: INFORME DE JORNADAS (día a día, por empleado) ───────
+// ════════════════════════════════════════════════════════════
+var _pdfRangeMode = 'month'; // 'month' | 'custom'
+
+function renderPdfReportCard(){
+  var box = document.getElementById('pdfEmpChecks');
+  if(!box || box.dataset.built) return;
+  var employees = TEAM.filter(function(u){return u.role==='employee' && !u.inactive;});
+  var defaultChecked = ['juan','jonathan'];
+  box.innerHTML = employees.map(function(u){
+    var checked = defaultChecked.indexOf(u.id)>=0 ? ' checked' : '';
+    return '<label style="display:flex;align-items:center;gap:5px;background:var(--cr);border:1.5px solid var(--co);border-radius:12px;padding:6px 10px;font-size:12px;font-weight:600;color:var(--v);cursor:pointer;">'+
+      '<input type="checkbox" class="pdfEmpCk" value="'+u.id+'"'+checked+' style="accent-color:var(--v);">'+u.name+
+    '</label>';
+  }).join('');
+  box.dataset.built = '1';
+}
+
+function setPdfRangeMode(mode){
+  _pdfRangeMode = mode;
+  document.getElementById('pdfRangeMonthBtn').classList.toggle('active', mode==='month');
+  document.getElementById('pdfRangeCustomBtn').classList.toggle('active', mode==='custom');
+  var rangeDiv = document.getElementById('pdfCustomRange');
+  rangeDiv.style.display = mode==='custom' ? 'flex' : 'none';
+  if(mode==='custom'){
+    var s = document.getElementById('pdfStart'), e = document.getElementById('pdfEnd');
+    if(!s.value || !e.value){
+      var now = new Date();
+      var first = new Date(now.getFullYear(), now.getMonth(), 1);
+      s.value = dateStr(first);
+      e.value = todayStr();
+    }
+  }
+}
+
+function downloadInformePDF(){
+  var checks = Array.prototype.slice.call(document.querySelectorAll('.pdfEmpCk:checked'));
+  if(checks.length===0){ toast('⚠ Selecciona al menos un empleado'); return; }
+  var empIds = checks.map(function(c){ return c.value; });
+
+  var startDate, endDate, periodLabel;
+  if(_pdfRangeMode === 'custom'){
+    startDate = document.getElementById('pdfStart').value;
+    endDate = document.getElementById('pdfEnd').value;
+    if(!startDate || !endDate){ toast('⚠ Indica fecha inicio y fin'); return; }
+    if(startDate > endDate){ toast('⚠ El rango de fechas no es válido'); return; }
+    periodLabel = fmtDate(startDate)+' – '+fmtDate(endDate);
+  } else {
+    var now = new Date();
+    var first = new Date(now.getFullYear(), now.getMonth(), 1);
+    var last = new Date(now.getFullYear(), now.getMonth()+1, 0);
+    startDate = dateStr(first);
+    endDate = dateStr(last);
+    var monthNamesFull = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+    periodLabel = monthNamesFull[now.getMonth()]+' de '+now.getFullYear();
+  }
+
+  if(typeof window.jspdf === 'undefined'){ toast('⚠ No se pudo cargar el generador de PDF'); return; }
+  var jsPDF = window.jspdf.jsPDF;
+  var doc = new jsPDF();
+  var pageW = doc.internal.pageSize.getWidth();
+  var pageH = doc.internal.pageSize.getHeight();
+  var y = 18;
+
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(13);
+  doc.setTextColor(26,58,42);
+  doc.text('ROSAS DE BUSCAFLOR LA MEJOR S.L.', 14, y);
+  y += 6;
+  doc.setFontSize(10.5);
+  doc.text('Informe de jornadas', 14, y);
+  y += 6;
+  doc.setFont('helvetica','normal');
+  doc.setFontSize(9);
+  doc.setTextColor(90,90,74);
+  doc.text('Periodo: '+periodLabel, 14, y);
+  doc.text('Generado: '+new Date().toLocaleString('es-ES'), pageW-14, y, {align:'right'});
+  y += 8;
+  doc.setDrawColor(26,58,42);
+  doc.setLineWidth(0.4);
+  doc.line(14, y, pageW-14, y);
+  y += 8;
+
+  empIds.forEach(function(empId, idx){
+    var user = getUserById(empId);
+    var rows = CACHE.jorn.filter(function(j){
+      return j.userId===empId && j.date && j.date>=startDate && j.date<=endDate;
+    }).sort(function(a,b){ return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+
+    if(idx>0 && y > pageH-40){ doc.addPage(); y = 18; }
+
+    doc.setFont('helvetica','bold');
+    doc.setFontSize(11);
+    doc.setTextColor(26,58,42);
+    doc.text(user ? user.name : empId, 14, y);
+    y += 2;
+
+    var body = rows.map(function(j){
+      var estado = j.status==='approved' ? 'Aprobada' : j.status==='pending' ? 'Pendiente' : j.status==='rejected' ? 'Rechazada' : 'Abierta';
+      return [fmtDate(j.date), j.checkIn||'—', j.checkOut||'—', (j.hours?fmtHours(j.hours):'—'), estado];
+    });
+    var totHoras = rows.reduce(function(s,j){ return s + (j.status==='approved' ? (j.hours||0) : 0); }, 0);
+
+    doc.autoTable({
+      startY: y+3,
+      head: [['Fecha','Entrada','Salida','Horas','Estado']],
+      body: body.length ? body : [['—','—','—','—','Sin jornadas en el periodo']],
+      theme: 'grid',
+      styles: { font:'helvetica', fontSize:8.5, cellPadding:2.2, textColor:[20,20,20], lineColor:[210,210,200], lineWidth:0.1 },
+      headStyles: { fillColor:[255,255,255], textColor:[26,58,42], fontStyle:'bold', lineColor:[26,58,42], lineWidth:0.25 },
+      margin: { left:14, right:14 },
+      foot: [['', '', 'Total', fmtHours(totHoras), rows.length+' jornada'+(rows.length!==1?'s':'')]],
+      footStyles: { fillColor:[255,255,255], textColor:[26,58,42], fontStyle:'bold', lineColor:[26,58,42], lineWidth:0.25 }
+    });
+
+    y = doc.lastAutoTable.finalY + 12;
+  });
+
+  var fileSuffix = _pdfRangeMode==='custom' ? (startDate+'_a_'+endDate) : startDate.substring(0,7);
+  doc.save('buscaflor_informe_jornadas_'+fileSuffix+'.pdf');
+  toast('📄 PDF generado');
 }
 
 // Helper: format hours short (e.g. 168h or 168h 30m)
