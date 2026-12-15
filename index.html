@@ -1667,14 +1667,15 @@ function renderAdmJornadas(){
   var box = document.getElementById('admJornadasList');
   var jorn = loadData('jorn').sort(function(a,b){return b.date.localeCompare(a.date) || (b.createdAt-a.createdAt);});
   if(!jorn.length){
-    box.innerHTML = '<div class="es"><span class="ei">⏱</span><div class="et">Sin jornadas</div><div class="ed">Cuando el equipo fiche, aparecerá aquí.</div></div>';
+    box.innerHTML = '<button class="btn btn-gold" style="width:100%;margin:4px 0 12px" onclick="openAddJorn()">＋ Añadir jornada manual</button>' + '<div class="es"><span class="ei">⏱</span><div class="et">Sin jornadas</div><div class="ed">Cuando el equipo fiche, aparecerá aquí.</div></div>';
     return;
   }
   // Separar: en curso, pendientes (legado), validadas/rechazadas
   var open = jorn.filter(function(j){return j.status==='open';});
   var pending = jorn.filter(function(j){return j.status==='pending';});
   var others = jorn.filter(function(j){return j.status!=='open' && j.status!=='pending';});
-  var html = '';
+  // 15-12-2026: botón también arriba de la lista; dentro de la app de pedidos la barra de abajo lo tapaba
+  var html = '<button class="btn btn-gold" style="width:100%;margin:4px 0 12px" onclick="openAddJorn()">＋ Añadir jornada manual</button>';
   if(open.length){
     html += '<div class="section-title">🟢 En curso ahora<div class="section-line"></div><span class="section-count">'+open.length+'</span></div>';
     open.forEach(function(j){html += renderAdmJornRow(j);});
