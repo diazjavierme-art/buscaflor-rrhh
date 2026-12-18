@@ -2473,6 +2473,27 @@ document.querySelectorAll('.mo').forEach(function(m){
   m.addEventListener('click', function(e){ if(e.target===this) this.classList.remove('open'); });
 });
 
+// ── ENTRADA ÚNICA (18-12-2026) ─────────────────────────────
+// Dentro de la app de Buscaflor (misma web) ya se ha entrado con email o con móvil y PIN:
+// esa entrada deja en localStorage «bf_permisos» quién es y si puede ver Equipo. Si está, no se pide otro PIN.
+function _bfNorm(t){ return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().split(/\s+/)[0]; }
+function bfEntradaUnica(){
+  var p=null; try { p=JSON.parse(localStorage.getItem('bf_permisos')||'null'); } catch(e){}
+  if(!p) return false;                       // sin entrada en la app: se pide el PIN de siempre
+  if(p.equipo===false){
+    document.getElementById('screen-login').style.display='none';
+    document.getElementById('screen-pin').style.display='none';
+    document.getElementById('screen-app').style.display='none';
+    var d=document.getElementById('bfSinEquipo'); if(!d){ d=document.createElement('div'); d.id='bfSinEquipo'; d.style.cssText='padding:40px 24px;font-family:system-ui,sans-serif;color:#444'; document.body.appendChild(d); }
+    d.textContent='Equipo no está disponible con tu cuenta.'; return true;
+  }
+  var u = p.equipoId ? getUserById(p.equipoId) : null;
+  if(!u && p.nombre){ var n=_bfNorm(p.nombre); u = TEAM.find(function(x){ return !x.inactive && x.role!=='admin' && _bfNorm(x.name)===n; }) || null; }
+  if(!u) return false;                       // no se sabe quién es: PIN de siempre
+  _user=u; sessionStorage.setItem('bf_rrhh_session', u.id); enterApp(); return true;
+}
+window.addEventListener('storage', function(e){ if(e.key==='bf_permisos' && !_user) bfEntradaUnica(); });
+
 // Boot: show login immediately, sync in background
 (async function boot(){
   // Mostrar el login inmediatamente para que el usuario vea los empleados
@@ -2490,6 +2511,8 @@ document.querySelectorAll('.mo').forEach(function(m){
   } catch(e){
     console.warn('Realtime fail (no es crítico):', e);
   }
+  // Entrada única desde la app de Buscaflor (sin segundo PIN)
+  try { if(bfEntradaUnica()) return; } catch(e){ console.warn('Entrada única:', e); }
   // Si había sesión guardada, restaurarla ahora
   try {
     var savedId = sessionStorage.getItem('bf_rrhh_session');
