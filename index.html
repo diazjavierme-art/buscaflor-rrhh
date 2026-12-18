@@ -7,7 +7,9 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 70'><g fill='none' stroke='%231a3a2a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M 16 18 C 16 14 19 11 22 11 L 22 9 L 26 12 L 30 9 L 34 12 L 38 9 L 38 11 C 41 11 44 14 44 18 L 44 26 C 44 30 40 33 36 33 L 24 33 C 20 33 16 30 16 26 Z'/><path d='M 22 11 L 23 26 C 23 29 25 31 27 31'/><path d='M 38 11 L 37 26 C 37 29 35 31 33 31'/><path d='M 30 33 L 30 62'/><path d='M 30 42 C 24 41 18 43 14 47 C 18 49 24 49 28 46 C 29 45 30 44 30 43'/><path d='M 30 44 C 36 43 42 45 46 49 C 42 51 36 51 32 48 C 31 47 30 46 30 45'/><circle cx='20' cy='56' r='7'/></g></svg>">
 <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600,700&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <style>
 :root{
   --v:#36547F;--vm:#2d5a3d;--vc:#4a8c5c;--vs:#7ab88a;
@@ -672,20 +674,26 @@ header{background:radial-gradient(120% 220% at 0% 0%,#46689A,#36547F 70%);box-sh
 // ── STATE & STORAGE ─────────────────────────────────────────
 // ════════════════════════════════════════════════════════════
 // ════════════════════════════════════════════════════════════
-// ── SUPABASE CONNECTION ─────────────────────────────────────
+// ── FIREBASE (18-12-2026: antes Supabase) ───────────────────
 // ════════════════════════════════════════════════════════════
-var SUPABASE_URL = 'https://fgkbkpdqwhpyunzbdpue.supabase.co';
-var SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZna2JrcGRxd2hweXVuemJkcHVlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc5NzMyOTksImV4cCI6MjA5MzU0OTI5OX0.UIRHQQRfn2U3xrn77Ij8YG4dXp57dsaaeFUhbNkmwJc';
-var sb = null;
-try {
-  if(typeof supabase !== 'undefined' && supabase.createClient){
-    sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-  } else {
-    console.error('Supabase no se cargó del CDN');
-  }
-} catch(e){
-  console.error('Error inicializando Supabase:', e);
-}
+// Los fichajes, vacaciones y findes se guardan en Firebase (buscaflor/equipo), la misma base
+// que el resto de apps. Solo se leen con sesión de la app de Buscaflor: la cuenta de Javier,
+// la de facturas o la de un repartidor al que Javier le haya marcado «Equipo».
+var CFG = {
+  apiKey: "AIzaSyD0UwaxdqoAgei-pqr1abceXVj5jTzYw2o",
+  authDomain: "stock-buscaflor.firebaseapp.com",
+  databaseURL: "https://stock-buscaflor-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "stock-buscaflor",
+  storageBucket: "stock-buscaflor.firebasestorage.app",
+  messagingSenderId: "724662381940",
+  appId: "1:724662381940:web:b72b12168bb6dada4f9021"
+};
+var fdb = null, BF_FBUSER = null;
+var EQ = 'buscaflor/equipo';
+var BF_JAVIER = 'diazjavierme@gmail.com', BF_COMPARTIDA = 'facturasbuscaflor@gmail.com';
+try { firebase.initializeApp(CFG); fdb = firebase.database(); }
+catch(e){ console.error('Error iniciando Firebase:', e); }
+function bfEsJavier(){ return !!(BF_FBUSER && String(BF_FBUSER.email||'').toLowerCase()===BF_JAVIER); }
 
 // ════════════════════════════════════════════════════════════
 // ── STATE & STORAGE ─────────────────────────────────────────
@@ -759,18 +767,24 @@ var FIELD_MAP = {
   }
 };
 
-// Load all data from Supabase into the cache
+// Carga todo de Firebase a la caché
+function _bfLlenar(v){
+  v = v || {};
+  ['jorn','vac','findes'].forEach(function(k){
+    var m = FIELD_MAP[k], plant = m.toRow({}), obj = v[m.table] || {};
+    CACHE[k] = Object.keys(obj).map(function(id){
+      var r = obj[id] || {};
+      Object.keys(plant).forEach(function(c){ if(r[c]===undefined) r[c]=null; });   // Firebase no guarda los vacíos
+      r.id = r.id || id;
+      return m.fromRow(r);
+    });
+  });
+}
 async function syncFromCloud(){
-  if(!sb){ console.warn('Sin cliente Supabase'); return false; }
+  if(!fdb || !BF_FBUSER){ return false; }
   try {
-    var [jornR, vacR, findR] = await Promise.all([
-      sb.from('jornadas').select('*'),
-      sb.from('vacaciones').select('*'),
-      sb.from('findes').select('*')
-    ]);
-    if(jornR.data) CACHE.jorn = jornR.data.map(FIELD_MAP.jorn.fromRow);
-    if(vacR.data) CACHE.vac = vacR.data.map(FIELD_MAP.vac.fromRow);
-    if(findR.data) CACHE.findes = findR.data.map(FIELD_MAP.findes.fromRow);
+    var snap = await fdb.ref(EQ).once('value');
+    _bfLlenar(snap.val());
     return true;
   } catch(e){
     console.error('Sync error', e);
@@ -778,46 +792,40 @@ async function syncFromCloud(){
   }
 }
 
-// Subscribe to realtime updates so changes appear without refresh
+// Cambios en vivo: lo que ficha uno lo ven los demás sin recargar
+var _bfVivo = false;
 function subscribeRealtime(){
-  if(!sb) return;
-  try {
-    ['jornadas','vacaciones','findes'].forEach(function(table){
-      sb.channel('rt-'+table)
-        .on('postgres_changes', { event: '*', schema: 'public', table: table }, async function(){
-          try {
-            await syncFromCloud();
-            refreshAll();
-          } catch(e){ console.warn('Realtime refresh fail:', e); }
-        })
-        .subscribe();
-    });
-  } catch(e){
-    console.warn('Realtime no disponible (probablemente abierto como archivo local):', e);
-  }
+  if(!fdb || !BF_FBUSER || _bfVivo) return;
+  _bfVivo = true;
+  fdb.ref(EQ).on('value', function(snap){
+    _bfLlenar(snap.val());
+    try { if(_user) refreshAll(); } catch(e){ console.warn('Refresh fail:', e); }
+  }, function(e){ console.warn('Sin lectura en vivo:', e); });
 }
 
 // Cache accessor (replaces old localStorage loadData)
 function loadData(k){ return CACHE[k] || []; }
 
-// Push a single record to Supabase (upsert)
+function _bfLimpio(o){ var r={}; Object.keys(o).forEach(function(k){ if(o[k]!==null && o[k]!==undefined) r[k]=o[k]; }); return r; }
+
+// Guarda un registro en Firebase
 async function pushOne(k, item){
-  if(!sb){ toast('⚠ Sin conexión con la nube'); return false; }
+  if(!fdb || !BF_FBUSER){ toast('⚠ Sin conexión con la nube'); return false; }
   var map = FIELD_MAP[k];
   if(!map) return;
-  var row = map.toRow(item);
-  var { error } = await sb.from(map.table).upsert(row);
-  if(error){ console.error('Push error', error); toast('⚠ Error guardando: '+error.message); return false; }
+  var row = _bfLimpio(map.toRow(item));
+  try { await fdb.ref(EQ+'/'+map.table+'/'+row.id).set(row); }
+  catch(error){ console.error('Push error', error); toast('⚠ Error guardando: '+error.message); return false; }
   return true;
 }
 
-// Delete by id
+// Borra por id
 async function deleteOne(k, id){
-  if(!sb){ return false; }
+  if(!fdb || !BF_FBUSER){ return false; }
   var map = FIELD_MAP[k];
   if(!map) return;
-  var { error } = await sb.from(map.table).delete().eq('id', id);
-  if(error){ console.error('Delete error', error); return false; }
+  try { await fdb.ref(EQ+'/'+map.table+'/'+id).remove(); }
+  catch(error){ console.error('Delete error', error); return false; }
   return true;
 }
 
@@ -912,7 +920,7 @@ function showLogin(){
 
 function renderLoginGrid(){
   var grid = document.getElementById('loginGrid');
-  grid.innerHTML = TEAM.filter(function(u){ return !u.inactive; }).map(function(u){
+  grid.innerHTML = TEAM.filter(function(u){ return !u.inactive && (u.role!=='admin' || bfEsJavier()); }).map(function(u){
     return '<div class="login-card'+(u.role==='admin'?' admin':'')+'" onclick="selectUser(\''+u.id+'\')">'+
       '<div class="login-card-icon">'+u.initials+'</div>'+
       '<div class="login-card-name">'+u.name+'</div>'+
@@ -924,6 +932,7 @@ function renderLoginGrid(){
 function selectUser(id){
   _pendingUser = getUserById(id);
   if(!_pendingUser) return;
+  if(_pendingUser.role==='admin' && !bfEsJavier()){ _pendingUser=null; return; }
   _pinBuffer = '';
   _pinMode = 'login';
   _newPinFirst = '';
@@ -2490,37 +2499,90 @@ function bfEntradaUnica(){
   var u = p.equipoId ? getUserById(p.equipoId) : null;
   if(!u && p.nombre){ var n=_bfNorm(p.nombre); u = TEAM.find(function(x){ return !x.inactive && x.role!=='admin' && _bfNorm(x.name)===n; }) || null; }
   if(!u) return false;                       // no se sabe quién es: PIN de siempre
+  if(u.role==='admin' && !bfEsJavier()) return false;
   _user=u; sessionStorage.setItem('bf_rrhh_session', u.id); enterApp(); return true;
 }
 window.addEventListener('storage', function(e){ if(e.key==='bf_permisos' && !_user) bfEntradaUnica(); });
 
-// Boot: show login immediately, sync in background
-(async function boot(){
-  // Mostrar el login inmediatamente para que el usuario vea los empleados
-  showLogin();
-  // Sincronizar con Supabase en segundo plano
-  try {
-    await syncFromCloud();
-  } catch(e) {
-    console.warn('Sync fail:', e);
-    toast('⚠ Sin conexión con la nube. Reintenta.');
+// Sin sesión de la app de Buscaflor no se ve nada: se manda a entrar allí
+function bfPedirEntrada(txt, sinEnlace){
+  ['screen-login','screen-pin','screen-app'].forEach(function(id){ var e=document.getElementById(id); if(e) e.style.display='none'; });
+  var d=document.getElementById('bfSinEquipo'); if(!d){ d=document.createElement('div'); d.id='bfSinEquipo'; d.style.cssText='padding:40px 24px;font-family:system-ui,sans-serif;color:#444;line-height:1.5'; document.body.appendChild(d); }
+  d.innerHTML='';
+  var t=document.createElement('div'); t.textContent=txt; d.appendChild(t);
+  if(!sinEnlace && window.top===window.self){
+    var a=document.createElement('a'); a.href='https://diazjavierme-art.github.io/buscaflor-agente/app.html#equipo'; a.textContent='Entrar en la app de Buscaflor';
+    a.style.cssText='display:inline-block;margin-top:16px;padding:10px 16px;background:#36547F;color:#fff;border-radius:8px;text-decoration:none';
+    d.appendChild(a);
   }
-  // Realtime es opcional — si falla, la app funciona igual con refresh manual
+}
+function bfQuitarAviso(){ var d=document.getElementById('bfSinEquipo'); if(d) d.remove(); }
+
+// ¿Puede ver Equipo esta cuenta? (lo mismo que decide la app de Buscaflor)
+function bfPuedeEquipo(u){
+  var em=String(u.email||'').toLowerCase();
+  if(em===BF_JAVIER || em===BF_COMPARTIDA) return Promise.resolve(true);
+  return fdb.ref('buscaflor/configPedidos/accesos/'+u.uid+'/equipo').once('value')
+    .then(function(s){ return s.val()===true; }, function(){ return false; });
+}
+
+// Una sola vez: copia a Firebase lo que había en Supabase (sin borrar nada de allí)
+var SB_URL = 'https://fgkbkpdqwhpyunzbdpue.supabase.co/rest/v1/';
+var SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZna2JrcGRxd2hweXVuemJkcHVlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc5NzMyOTksImV4cCI6MjA5MzU0OTI5OX0.UIRHQQRfn2U3xrn77Ij8YG4dXp57dsaaeFUhbNkmwJc';
+async function bfMigrarDeSupabase(){
   try {
-    subscribeRealtime();
-  } catch(e){
-    console.warn('Realtime fail (no es crítico):', e);
-  }
-  // Entrada única desde la app de Buscaflor (sin segundo PIN)
-  try { if(bfEntradaUnica()) return; } catch(e){ console.warn('Entrada única:', e); }
-  // Si había sesión guardada, restaurarla ahora
-  try {
-    var savedId = sessionStorage.getItem('bf_rrhh_session');
-    if(savedId){
-      var u = getUserById(savedId);
-      if(u){ _user = u; enterApp(); }
+    var hecho = await fdb.ref(EQ+'/_migracion').once('value');
+    if(hecho.exists()) return;
+    var actual = (await fdb.ref(EQ).once('value')).val() || {};
+    var upd = {}, n = 0;
+    for (var t of ['jornadas','vacaciones','findes']) {
+      var r = await fetch(SB_URL+t+'?select=*', { headers:{ apikey:SB_KEY, Authorization:'Bearer '+SB_KEY } });
+      if(!r.ok) throw new Error('Supabase '+t+' '+r.status);
+      var filas = await r.json();
+      filas.forEach(function(f){
+        if(!f || !f.id || /[.#$\/\[\]]/.test(f.id)) return;
+        if(actual[t] && actual[t][f.id]) return;              // lo que ya está en Firebase manda
+        upd[t+'/'+f.id] = _bfLimpio(f); n++;
+      });
     }
-  } catch(e){ console.warn('Session restore fail:', e); }
+    upd['_migracion'] = { fecha: new Date().toISOString(), copiados: n };
+    await fdb.ref(EQ).update(upd);
+    console.log('Equipo: copiados de Supabase', n);
+  } catch(e){ console.warn('Copia desde Supabase pendiente:', e); }
+}
+
+// Arranque: espera a saber quién ha entrado en la app de Buscaflor
+(function boot(){
+  if(!fdb){ bfPedirEntrada('No se ha podido conectar. Revisa la conexión y recarga.'); return; }
+  bfPedirEntrada('Cargando…', true);
+  var arrancado = false;
+  firebase.auth().onAuthStateChanged(async function(u){
+    BF_FBUSER = u || null;
+    if(!u){
+      _user = null; sessionStorage.removeItem('bf_rrhh_session');
+      bfPedirEntrada('Para ver Equipo entra primero en la app de Buscaflor con tu cuenta o con tu móvil y PIN.');
+      return;
+    }
+    var ok = await bfPuedeEquipo(u);
+    if(!ok){ bfPedirEntrada('Equipo no está disponible con tu cuenta.'); return; }
+    if(arrancado) return;
+    arrancado = true;
+    bfQuitarAviso();
+    showLogin();
+    await bfMigrarDeSupabase();
+    try { await syncFromCloud(); } catch(e){ console.warn('Sync fail:', e); toast('⚠ Sin conexión con la nube. Reintenta.'); }
+    try { subscribeRealtime(); } catch(e){ console.warn('Realtime fail:', e); }
+    renderLoginGrid();
+    // Entrada única desde la app de Buscaflor (sin segundo PIN)
+    try { if(bfEntradaUnica()) return; } catch(e){ console.warn('Entrada única:', e); }
+    try {
+      var savedId = sessionStorage.getItem('bf_rrhh_session');
+      if(savedId){
+        var su = getUserById(savedId);
+        if(su && (su.role!=='admin' || bfEsJavier())){ _user = su; enterApp(); }
+      }
+    } catch(e){ console.warn('Session restore fail:', e); }
+  });
 })();
 
 </script>
