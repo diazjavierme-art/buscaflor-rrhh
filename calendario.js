@@ -17,7 +17,7 @@ var CAL_DATOS = {
     {nombre:'Todos los Santos', dias:['11-01'], texto:'lunes 1-11'}
   ],
   // Días fuertes de venta ('MM-DD'), en rojo
-  fuertes: [],
+  fuertes: ['02-03','02-05','02-08','02-09','02-10','02-11','03-12','03-15','03-19','04-30','09-07','09-14','10-05','10-14','10-15','10-18','10-19','10-20','10-21','10-22','10-25','10-26','10-27','10-28','10-29'],
   // Los jueves y viernes (llega la flor) no pueden estar de vacaciones los dos a la vez
   repartidores: ['juan','alvaro']
 };
@@ -72,7 +72,7 @@ function textoChoques(ch, equipo){
 var CSS='.c27-t{scroll-margin-top:64px}.c27-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}.c27-w{text-align:center;font-size:11px;font-weight:700;color:#5F6B7A;padding:2px 0}'+
 '.c27-d{position:relative;min-height:44px;border-radius:6px;border:1.5px solid transparent;display:flex;flex-direction:column;align-items:center;padding:5px 1px 6px;font-size:14px;line-height:1.2;color:#16202B;overflow:hidden}'+
 '.c27-finde{background:#EFEFEF;color:#666}.c27-flor{background:#DCEAF8;color:#1F5FA8;font-weight:700}.c27-campt{color:#1E7A3C;font-weight:700}'+
-'.c27-fuerte{background:#F7B9C0;color:#A80015;font-weight:700}.c27-flor.c27-fuerte{background:linear-gradient(90deg,#DCEAF8 50%,#F7B9C0 50%)}'+
+'.c27-fuerte{background:#F7B9C0;color:#A80015;font-weight:700}.c27-flor.c27-fuerte,.c27-nac.c27-fuerte{background-origin:border-box!important}.c27-flor.c27-fuerte{background:linear-gradient(90deg,#DCEAF8 50%,#F7B9C0 50%)}'+
 '.c27-loc{border:1.5px dashed #C75400;color:#A84700;font-weight:700}.c27-nac{background:#FFD9B3;border:1.5px solid #C75400;color:#A84700;font-weight:700}.c27-nac.c27-fuerte{background:linear-gradient(90deg,#FFD9B3 50%,#F7B9C0 50%)}'+
 '.c27-raya::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:#1E7A3C}.c27-hoy{outline:2px solid #16202B;outline-offset:-1px}'+
 '.c27-v{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;margin-top:2px}.c27-v b{font-size:10px;line-height:13px;padding:0 3px;border-radius:3px;background:#6A3FA0;color:#fff;border:1px solid #6A3FA0}.c27-v b.p{background:#fff;color:#6A3FA0;border-style:dashed}'+
