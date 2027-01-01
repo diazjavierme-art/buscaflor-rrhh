@@ -786,6 +786,17 @@ var FIELD_MAP = {
   }
 };
 
+// Lo que llega de la base se pinta como HTML: se le quita lo que podría colar código en la pantalla de otro.
+// En las notas solo cambian las comillas y los signos < >; el resto de campos son ids, fechas y horas.
+function _bfSeguro(v, campo){
+  if(Array.isArray(v)) return v.map(function(x){ return _bfSeguro(x, campo); });
+  if(typeof v === 'number' || typeof v === 'boolean' || v === null || v === undefined) return v;
+  if(typeof v !== 'string') return '';
+  if(campo==='note' || campo==='reject_reason')
+    return v.replace(/</g,'‹').replace(/>/g,'›').replace(/"/g,'”').replace(/['`]/g,'’');
+  return v.replace(/[<>"'`&()\\]/g,'');
+}
+
 // Carga todo de Firebase a la caché
 function _bfLlenar(v){
   v = v || {};
@@ -795,6 +806,7 @@ function _bfLlenar(v){
       var r = obj[id] || {};
       Object.keys(plant).forEach(function(c){ if(r[c]===undefined) r[c]=null; });   // Firebase no guarda los vacíos
       r.id = r.id || id;
+      Object.keys(r).forEach(function(c){ r[c] = _bfSeguro(r[c], c); });
       return m.fromRow(r);
     });
   });
