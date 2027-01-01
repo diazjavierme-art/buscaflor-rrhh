@@ -787,13 +787,13 @@ var FIELD_MAP = {
 };
 
 // Lo que llega de la base se pinta como HTML: se le quita lo que podría colar código en la pantalla de otro.
-// En las notas solo cambian las comillas y los signos < >; el resto de campos son ids, fechas y horas.
+// Las notas y los motivos no se tocan aquí; el resto de campos son ids, fechas y horas.
+function escTxt(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
 function _bfSeguro(v, campo){
   if(Array.isArray(v)) return v.map(function(x){ return _bfSeguro(x, campo); });
   if(typeof v === 'number' || typeof v === 'boolean' || v === null || v === undefined) return v;
   if(typeof v !== 'string') return '';
-  if(campo==='note' || campo==='reject_reason')
-    return v.replace(/</g,'‹').replace(/>/g,'›').replace(/"/g,'”').replace(/['`]/g,'’');
+  if(campo==='note' || campo==='reject_reason') return v;   // se escriben tal cual; al pintarlos pasan por escTxt
   return v.replace(/[<>"'`&()\\]/g,'');
 }
 
@@ -1419,7 +1419,7 @@ function renderEmpJornadas(){
         '<div class="row-right"><div class="row-right-main">'+fmtHours(j.hours)+'</div></div>'+
       '</div>';
       if(j.status==='rejected' && j.rejectReason){
-        html += '<div style="margin:-6px 0 8px 11px;padding:7px 11px;background:rgba(212,132,122,0.08);border-left:3px solid var(--ro);font-size:11px;color:var(--ts);border-radius:0 6px 6px 0;">⚠ <strong>Motivo:</strong> '+j.rejectReason+'</div>';
+        html += '<div style="margin:-6px 0 8px 11px;padding:7px 11px;background:rgba(212,132,122,0.08);border-left:3px solid var(--ro);font-size:11px;color:var(--ts);border-radius:0 6px 6px 0;">⚠ <strong>Motivo:</strong> '+escTxt(j.rejectReason)+'</div>';
       }
     });
   });
@@ -1500,10 +1500,10 @@ function renderVacRow(v, ownView){
   }
   html += '</div>';
   if(v.note){
-    html += '<div style="margin:-6px 0 8px 11px;padding:7px 11px;background:rgba(58,106,154,0.06);border-left:3px solid var(--az);font-size:11px;color:var(--ts);border-radius:0 6px 6px 0;">💬 '+v.note+'</div>';
+    html += '<div style="margin:-6px 0 8px 11px;padding:7px 11px;background:rgba(58,106,154,0.06);border-left:3px solid var(--az);font-size:11px;color:var(--ts);border-radius:0 6px 6px 0;">💬 '+escTxt(v.note)+'</div>';
   }
   if(v.status==='rejected' && v.rejectReason){
-    html += '<div style="margin:-6px 0 8px 11px;padding:7px 11px;background:rgba(212,132,122,0.08);border-left:3px solid var(--ro);font-size:11px;color:var(--ts);border-radius:0 6px 6px 0;">⚠ <strong>Motivo:</strong> '+v.rejectReason+'</div>';
+    html += '<div style="margin:-6px 0 8px 11px;padding:7px 11px;background:rgba(212,132,122,0.08);border-left:3px solid var(--ro);font-size:11px;color:var(--ts);border-radius:0 6px 6px 0;">⚠ <strong>Motivo:</strong> '+escTxt(v.rejectReason)+'</div>';
   }
   return html;
 }
@@ -1818,10 +1818,10 @@ function renderAdmJornRow(j){
   html += '</div>';
   html += '</div>';
   if(j.status==='rejected' && j.rejectReason){
-    html += '<div style="margin:-6px 0 8px 11px;padding:7px 11px;background:rgba(212,132,122,0.08);border-left:3px solid var(--ro);font-size:11px;color:var(--ts);border-radius:0 6px 6px 0;">⚠ '+j.rejectReason+'</div>';
+    html += '<div style="margin:-6px 0 8px 11px;padding:7px 11px;background:rgba(212,132,122,0.08);border-left:3px solid var(--ro);font-size:11px;color:var(--ts);border-radius:0 6px 6px 0;">⚠ '+escTxt(j.rejectReason)+'</div>';
   }
   if(j.note){
-    html += '<div style="margin:-6px 0 8px 11px;padding:7px 11px;background:rgba(58,106,154,0.06);border-left:3px solid var(--az);font-size:11px;color:var(--ts);border-radius:0 6px 6px 0;">📝 '+j.note+'</div>';
+    html += '<div style="margin:-6px 0 8px 11px;padding:7px 11px;background:rgba(58,106,154,0.06);border-left:3px solid var(--az);font-size:11px;color:var(--ts);border-radius:0 6px 6px 0;">📝 '+escTxt(j.note)+'</div>';
   }
   return html;
 }
@@ -2173,7 +2173,7 @@ function renderEmpFindes(){
       '</div>'+
     '</div>';
     if(f && f.note){
-      html += '<div style="margin:-6px 0 8px 11px;padding:7px 11px;background:rgba(58,106,154,0.06);border-left:3px solid var(--az);font-size:11px;color:var(--ts);border-radius:0 6px 6px 0;">💬 '+f.note+'</div>';
+      html += '<div style="margin:-6px 0 8px 11px;padding:7px 11px;background:rgba(58,106,154,0.06);border-left:3px solid var(--az);font-size:11px;color:var(--ts);border-radius:0 6px 6px 0;">💬 '+escTxt(f.note)+'</div>';
     }
   });
   box.innerHTML = html;
@@ -2255,7 +2255,7 @@ function renderAdmFindes(){
     if(notes.length){
       html += '<div style="margin-top:9px;padding-top:9px;border-top:1px solid var(--co);">';
       notes.forEach(function(n){
-        html += '<div style="font-size:11px;color:var(--ts);margin-bottom:3px;"><strong style="color:var(--v);">'+n.user.name+':</strong> '+n.note+'</div>';
+        html += '<div style="font-size:11px;color:var(--ts);margin-bottom:3px;"><strong style="color:var(--v);">'+n.user.name+':</strong> '+escTxt(n.note)+'</div>';
       });
       html += '</div>';
     }
