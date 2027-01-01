@@ -7,8 +7,8 @@ var CAL_DATOS = {
   anio: 2027,
   // Festivos nacionales, a título informativo: que sea festivo no quiere decir que Buscaflor cierre
   nacional: {'01-01':'Año Nuevo','01-06':'Reyes','03-26':'Viernes Santo','05-01':'Día del Trabajo','08-15':'Asunción','10-12':'Fiesta Nacional','11-01':'Todos los Santos','12-06':'Constitución','12-08':'Inmaculada','12-25':'Navidad'},
-  // Festivos de Andalucía y locales de Sevilla
-  local: {'03-01':'Día de Andalucía','03-25':'Jueves Santo','04-14':'Miércoles de Feria','05-27':'Corpus','08-16':'Asunción (traslado)'},
+  // Festivos de Andalucía (BOJA 84, 5-5-2026) y locales (BOJA 210, 29-10-2026): Sevilla, Alcalá de Guadaíra (la nave) y Chipiona (reparto de los lunes)
+  local: {'02-15':'local de Chipiona','03-01':'Día de Andalucía','03-25':'Jueves Santo','04-14':'Miércoles de Feria (Sevilla)','05-27':'Corpus (Sevilla)','06-04':'local de Alcalá','08-16':'Asunción (traslado)','09-08':'local de Chipiona','09-21':'local de Alcalá'},
   // Campañas: solo las fechas; qué días se trabaja se decide más adelante
   campanas: [
     {nombre:'San Valentín', dias:['02-13','02-14'], texto:'domingo 14-2, con reparto el sábado 13-2 solo en Sevilla'},
@@ -95,7 +95,7 @@ function html(vac, equipo, hoy){
       var i=infoDia(m,d), c=clases(i), f=deEseDia(L,i.iso);
       if(i.iso===hoy) c.push('c27-hoy');
       if(i.nac) notas.push('<b>'+d+':</b> '+i.nac+' (festivo nacional)');
-      if(i.loc) notas.push('<b>'+d+':</b> '+i.loc+' (festivo en Sevilla)');
+      if(i.loc) notas.push('<b>'+d+':</b> '+(/^local/.test(i.loc)?'Festivo '+i.loc:i.loc+' (festivo)'));
       h+='<div class="'+c.join(' ')+'">'+d+(f.length?'<div class="c27-v">'+f.map(function(v){ return '<b'+(v.pendiente?' class="p"':'')+'>'+esc(v.ini)+'</b>'; }).join('')+'</div>':'')+'</div>';
     }
     CAL_DATOS.campanas.forEach(function(x){ if(x.dias.some(function(k){ return +k.slice(0,2)===m; })) notas.push('<b>Campaña de '+x.nombre+':</b> '+x.texto); });
@@ -106,7 +106,7 @@ function html(vac, equipo, hoy){
   function l(cls,t,dentro){ return '<div class="c27-l"><span class="'+cls+'">'+(dentro||'')+'</span><div>'+t+'</div></div>'; }
   h+='<div class="card c27-t" id="c27-leyenda"><div class="card-h">Qué significa cada color</div>'+
     l('c27-d c27-flor','<b>Jueves y viernes:</b> por norma general, llega la flor. Solo uno de los dos repartidores puede estar de vacaciones, y se ponen de acuerdo. Nunca los dos a la vez.')+
-    l('c27-d c27-nac','<b>Festivo nacional:</b> '+INFO+'.')+l('c27-d c27-loc','<b>Festivo de Andalucía o de Sevilla:</b> igual, solo para saber cuáles son.')+
+    l('c27-d c27-nac','<b>Festivo nacional:</b> '+INFO+'.')+l('c27-d c27-loc','<b>Festivo de Andalucía, Sevilla, Alcalá (la nave) o Chipiona:</b> igual, solo para saber cuáles son.')+
     l('c27-d c27-raya','<b>Campaña</b>')+l('c27-d c27-finde','<b>Sábados y domingos:</b> libre, salvo en campaña.')+
     (CAL_DATOS.fuertes.length?l('c27-d c27-fuerte','<b>Día fuerte de venta</b>')+l('c27-d c27-flor c27-fuerte','<b>Día fuerte de venta</b> y además llega la flor'):'')+
     l('c27-v','<b>Vacaciones</b>, con las iniciales de cada uno. Relleno si están aprobadas y con borde discontinuo si aún no.','<b>JU</b>')+'</div>';
@@ -129,7 +129,7 @@ function pdf(jsPDF, vac, equipo){
   function lista(o){ return Object.keys(o).sort().map(function(k){ return (+k.slice(3))+'-'+(+k.slice(0,2))+'\u00a0'+o[k].replace(/ /g,'\u00a0'); }).join(' · '); }
   // Leyenda: [muestra, texto en negrita, texto]
   var ley=[[{flor:1},'Jueves y viernes: por norma general, llega la flor.','Solo uno de los dos repartidores puede estar de vacaciones, y se ponen de acuerdo. Nunca los dos a la vez.'],
-    [{nac:1},'Festivo nacional ('+INFO+'):',lista(A.nacional)],[{loc:1},'Festivo de Andalucía o de Sevilla:',lista(A.local)],
+    [{nac:1},'Festivo nacional ('+INFO+'):',lista(A.nacional)],[{loc:1},'Festivo de Andalucía, Sevilla, Alcalá (la nave) o Chipiona:',lista(A.local)],
     [{camp:1},'Campañas:',A.campanas.map(function(c){ return c.nombre+': '+c.texto; }).join(' · ')],
     [{finde:1},'Sábados y domingos:','libre, salvo en campaña. Se trabaja de lunes a viernes.']];
   if(A.fuertes.length){ ley.push([{fuerte:1},'Día fuerte de venta.','']); ley.push([{fuerte:1,flor:1},'Día fuerte de venta y además llega la flor.','']); }
