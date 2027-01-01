@@ -2595,31 +2595,6 @@ function bfPuedeEquipo(u){
     .then(function(s){ return s.val()===true; }, function(){ return false; });
 }
 
-// Una sola vez: copia a Firebase lo que había en Supabase (sin borrar nada de allí)
-var SB_URL = 'https://fgkbkpdqwhpyunzbdpue.supabase.co/rest/v1/';
-var SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZna2JrcGRxd2hweXVuemJkcHVlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc5NzMyOTksImV4cCI6MjA5MzU0OTI5OX0.UIRHQQRfn2U3xrn77Ij8YG4dXp57dsaaeFUhbNkmwJc';
-async function bfMigrarDeSupabase(){
-  try {
-    var hecho = await fdb.ref(EQ+'/_migracion').once('value');
-    if(hecho.exists()) return;
-    var actual = (await fdb.ref(EQ).once('value')).val() || {};
-    var upd = {}, n = 0;
-    for (var t of ['jornadas','vacaciones','findes']) {
-      var r = await fetch(SB_URL+t+'?select=*', { headers:{ apikey:SB_KEY, Authorization:'Bearer '+SB_KEY } });
-      if(!r.ok) throw new Error('Supabase '+t+' '+r.status);
-      var filas = await r.json();
-      filas.forEach(function(f){
-        if(!f || !f.id || /[.#$\/\[\]]/.test(f.id)) return;
-        if(actual[t] && actual[t][f.id]) return;              // lo que ya está en Firebase manda
-        upd[t+'/'+f.id] = _bfLimpio(f); n++;
-      });
-    }
-    upd['_migracion'] = { fecha: new Date().toISOString(), copiados: n };
-    await fdb.ref(EQ).update(upd);
-    console.log('Equipo: copiados de Supabase', n);
-  } catch(e){ console.warn('Copia desde Supabase pendiente:', e); }
-}
-
 // Arranque: espera a saber quién ha entrado en la app de Buscaflor
 (function boot(){
   if(!fdb){ bfPedirEntrada('No se ha podido conectar. Revisa la conexión y recarga.'); return; }
@@ -2638,7 +2613,6 @@ async function bfMigrarDeSupabase(){
     arrancado = true;
     bfQuitarAviso();
     showLogin();
-    await bfMigrarDeSupabase();
     try { await syncFromCloud(); } catch(e){ console.warn('Sync fail:', e); toast('⚠ Sin conexión con la nube. Reintenta.'); }
     try { subscribeRealtime(); } catch(e){ console.warn('Realtime fail:', e); }
     renderLoginGrid();
