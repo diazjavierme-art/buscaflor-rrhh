@@ -904,6 +904,7 @@ function hasCustomPin(userId){
 // Format date
 function fmtDate(s){
   if(!s) return '?';
+  s = String(s);
   var p = s.split('-'); if(p.length!==3) return s;
   var D = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
   var M = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
